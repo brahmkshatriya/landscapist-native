@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.2.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: 'temurin'
           java-version: 21
@@ -35,7 +35,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Install Android NDK
+      - name: Install Android SDK and NDK
         shell: bash
         run: |
           set -euo pipefail
@@ -43,7 +43,9 @@ jobs:
           sdkmanager="$android_sdk/cmdline-tools/latest/bin/sdkmanager"
           test -x "$sdkmanager"
           yes | "$sdkmanager" --licenses >/dev/null || true
-          "$sdkmanager" "ndk;28.2.13676358"
+          sdk_platform="$(sed -n 's/.*const val compileSdk = "\([^"]*\)".*/\1/p' buildSrc/src/main/kotlin/com/github/skydoves/landscapist/Configuration.kt)"
+          test -n "$sdk_platform"
+          "$sdkmanager" "platforms;$sdk_platform" "ndk;28.2.13676358"
 
       - name: Restore Gradle properties and signing key
         shell: bash

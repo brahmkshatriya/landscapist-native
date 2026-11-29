@@ -5,10 +5,10 @@ jvmTarget = "17"
 nexusPlugin = "0.36.0"
 kotlinxCoroutines = "1.11.0"
 kotlinBinaryCompatibility = "0.18.1"
-androidGradlePlugin = "9.5.1"
+androidGradlePlugin = "9.5.3"
 androidxActivity = "1.13.0"
 androidxMaterial = "1.14.0"
-androidxComposeBom = "2026.09.00"
+androidxComposeBom = "2026.11.01"
 androidxComposeConstraintLayout = "1.1.2"
 androidxCore = "1.19.1"
 androidxTestRunner = "1.7.0"
@@ -26,11 +26,11 @@ skiko-native = "0.156.1"
 skikoOfficial = "0.156.1"
 # SVG rasterizer for Android, which has no built-in SVG support. Skia targets use skiko instead.
 androidsvg = "1.4"
-glide = "5.0.9"
+glide = "5.0.10"
 fresco = "3.9.0"
 coil = "2.7.0"
-coil3 = "3.4.0"
-ktor = "3.6.1"
+coil3 = "3.6.3"
+ktor = "3.6.2"
 okio = "3.18.2"
 atomicfu = "0.27.0"
 palette = "4.0.0-beta05"
@@ -99,7 +99,7 @@ skikoOfficial = { group = "org.jetbrains.skiko", name = "skiko", version.ref = "
 atomicfu = { group = "org.jetbrains.kotlinx", name = "atomicfu", version.ref = "atomicfu" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 jetbrains-compose-runtime = { group = "org.jetbrains.compose.runtime", name = "runtime", version.ref = "jetbrains-compose" }
-compose-runtime-annotation = { group = "androidx.compose.runtime", name = "runtime-annotation", version = "1.13.0-alpha03" }
+compose-runtime-annotation = { group = "androidx.compose.runtime", name = "runtime-annotation", version = "1.13.0" }
 jetbrains-compose-ui = { group = "org.jetbrains.compose.ui", name = "ui", version.ref = "jetbrains-compose" }
 jetbrains-compose-ui-graphics = { group = "org.jetbrains.compose.ui", name = "ui-graphics", version.ref = "jetbrains-compose" }
 jetbrains-compose-ui-skiko = { group = "org.jetbrains.compose.ui", name = "ui-skiko", version.ref = "jetbrains-compose" }
