@@ -83,7 +83,7 @@ kotlin {
 
 android {
   namespace = "com.skydoves.landscapist.animation"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
 
   defaultConfig {
     minSdk = Configuration.minSdk

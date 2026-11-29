@@ -70,7 +70,7 @@ kotlin {
 
 android {
   namespace = "com.skydoves.landscapist.palette"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
 
   defaultConfig {
     minSdk = Configuration.minSdk

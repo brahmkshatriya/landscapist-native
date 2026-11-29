@@ -130,7 +130,7 @@ kotlin {
 
 android {
   namespace = "com.skydoves.landscapist.image"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
 
   defaultConfig {
     minSdk = Configuration.minSdk

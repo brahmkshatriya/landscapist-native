@@ -75,7 +75,7 @@ kotlin {
 
 android {
   namespace = "com.skydoves.landscapist.placeholder"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
 
   defaultConfig {
     minSdk = Configuration.minSdk

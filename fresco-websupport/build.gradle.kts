@@ -38,7 +38,7 @@ mavenPublishing {
 
 android {
   namespace = "com.skydoves.landscapist.fresco.websupport"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
   defaultConfig {
     minSdk = Configuration.minSdk
   }

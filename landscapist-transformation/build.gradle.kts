@@ -37,7 +37,7 @@ mavenPublishing {
 
 android {
   namespace = "com.skydoves.landscapist.transformation"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
 
   defaultConfig {
     minSdk = Configuration.minSdk

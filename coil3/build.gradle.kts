@@ -108,7 +108,7 @@ kotlin {
 
 android {
   namespace = "com.skydoves.landscapist.coil3"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
 
   defaultConfig {
     minSdk = Configuration.minSdk

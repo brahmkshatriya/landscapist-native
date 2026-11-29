@@ -174,7 +174,7 @@ kotlin {
 
 android {
   namespace = "com.skydoves.landscapist.core"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
 
   defaultConfig {
     minSdk = Configuration.minSdk

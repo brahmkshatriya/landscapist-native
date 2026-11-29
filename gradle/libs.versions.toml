@@ -19,11 +19,11 @@ androidxProfileinstaller = "1.4.1"
 androidxUiAutomator = "2.4.1"
 composeStabilityAnalyzer = "0.15.0"
 kotlinxSerializationJson = "1.11.0"
-jetbrains-compose = "1.13.0-alpha01"
-compose-native = "1.13.0-alpha05"
-skiko-native = "0.153.1"
-# Match the Skiko version used by the fork's Compose Multiplatform version.
-skikoOfficial = "0.152.0-alpha02"
+jetbrains-compose = "1.13.0-rc01"
+compose-native = "1.13.0-rc01"
+skiko-native = "0.156.1"
+# Match the Skiko version used by the JetBrains Compose release.
+skikoOfficial = "0.156.1"
 # SVG rasterizer for Android, which has no built-in SVG support. Skia targets use skiko instead.
 androidsvg = "1.4"
 glide = "5.0.9"
@@ -101,6 +101,7 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 jetbrains-compose-runtime = { group = "org.jetbrains.compose.runtime", name = "runtime", version.ref = "jetbrains-compose" }
 compose-runtime-annotation = { group = "androidx.compose.runtime", name = "runtime-annotation", version = "1.13.0-alpha03" }
 jetbrains-compose-ui = { group = "org.jetbrains.compose.ui", name = "ui", version.ref = "jetbrains-compose" }
+jetbrains-compose-ui-graphics = { group = "org.jetbrains.compose.ui", name = "ui-graphics", version.ref = "jetbrains-compose" }
 jetbrains-compose-ui-skiko = { group = "org.jetbrains.compose.ui", name = "ui-skiko", version.ref = "jetbrains-compose" }
 jetbrains-compose-ui-test = { group = "org.jetbrains.compose.ui", name = "ui-test", version.ref = "jetbrains-compose" }
 jetbrains-compose-ui-test-junit4 = { group = "org.jetbrains.compose.ui", name = "ui-test-junit4", version.ref = "jetbrains-compose" }

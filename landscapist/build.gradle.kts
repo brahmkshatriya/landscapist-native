@@ -93,7 +93,7 @@ kotlin {
 
 android {
   namespace = "com.skydoves.landscapist"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
   defaultConfig {
     minSdk = Configuration.minSdk
     consumerProguardFiles("consumer-rules.pro")

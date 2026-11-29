@@ -23,7 +23,7 @@ plugins {
 
 android {
   namespace = "com.github.skydoves.landscapistdemo"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
   defaultConfig {
     applicationId = "com.github.skydoves.landscapistdemo"
     minSdk = Configuration.minSdk24

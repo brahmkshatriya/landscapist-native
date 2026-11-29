@@ -26,7 +26,7 @@ plugins {
 
 android {
   namespace = "com.skydoves.benchmark.landscapist"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
 
   defaultConfig {
     minSdk = Configuration.minSdk24

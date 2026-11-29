@@ -100,7 +100,7 @@ kotlin {
 
 android {
   namespace = "com.skydoves.landscapist.zoomable"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
 
   defaultConfig {
     minSdk = Configuration.minSdk

@@ -38,7 +38,7 @@ mavenPublishing {
 
 android {
   namespace = "com.skydoves.landscapist.glide"
-  compileSdk = Configuration.compileSdk
+  compileSdkVersion(Configuration.compileSdk)
   defaultConfig {
     minSdk = Configuration.minSdk
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

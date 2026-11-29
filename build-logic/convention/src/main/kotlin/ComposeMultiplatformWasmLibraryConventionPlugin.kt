@@ -47,12 +47,13 @@ class ComposeMultiplatformWasmLibraryConventionPlugin : Plugin<Project> {
       }
 
       dependencies {
+        add("skiaMainImplementation", libs.findLibrary("jetbrains-compose-ui-graphics").get())
+        add("skiaMainImplementation", libs.findLibrary("jetbrains-compose-ui-skiko").get())
         add("skiaMainImplementation", libs.findLibrary("skikoOfficial").get())
         add("desktopNativeMainImplementation", libs.findLibrary("compose-native-ui").get())
         add("desktopNativeMainImplementation", libs.findLibrary("skiko-native").get())
         add("baselineProfile", project(":benchmark-landscapist"))
       }
-      configureComposeNativeSkiaMetadataRepair(libs)
     }
   }
 }
