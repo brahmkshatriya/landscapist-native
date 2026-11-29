@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.core.util.Pools
 
@@ -53,7 +54,7 @@ internal class TransformationPainter(
       val shader = ImageShader(imageBitmap, TileMode.Clamp)
       val brush = ShaderBrush(shader)
       val paint = paintPool.acquire() ?: Paint()
-      paint.asFrameworkPaint().apply {
+      paint.nativePaint.apply {
         isAntiAlias = true
         isDither = true
         isFilterBitmap = true
@@ -89,7 +90,7 @@ internal class TransformationPainter(
       // restore canvas.
       canvas.restore()
       // resets the paint and release to the pool.
-      paint.asFrameworkPaint().reset()
+      paint.nativePaint.reset()
       paintPool.release(paint)
     }
   }
