@@ -141,6 +141,12 @@ kotlin {
       }
     }
 
+    desktopNativeMain {
+      dependencies {
+        implementation(libs.skiko.native)
+      }
+    }
+
     linuxMain {
       dependencies {
         implementation(libs.ktor.engine.curl)

@@ -16,16 +16,19 @@
 package com.skydoves.landscapist.image
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import com.skydoves.landscapist.core.decoder.RawImageData
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Image
 
 /**
- * Skia implementation that converts [RawImageData] to [ImageBitmap].
+ * Skia implementation that converts decoded [Bitmap] or [RawImageData] to [ImageBitmap].
  * Desktop decodes to its own image type, which [platformImageBitmapOrNull] handles.
  */
 public actual fun convertToImageBitmap(data: Any): ImageBitmap? {
   return when (data) {
+    is Bitmap -> data.asComposeImageBitmap()
     is RawImageData -> {
       try {
         val skiaImage = Image.makeFromEncoded(data.data)
@@ -40,28 +43,30 @@ public actual fun convertToImageBitmap(data: Any): ImageBitmap? {
 }
 
 /**
- * Skia implementation: checks if data is an ImageBitmap, or the target's own decoded image type.
+ * Skia implementation: checks if data is an ImageBitmap, Skia Bitmap, or the target's own decoded image type.
  */
 public actual fun isBitmapType(data: Any?): Boolean {
-  return data is ImageBitmap || platformImageSizeOrNull(data) != null
+  return data is ImageBitmap || data is Bitmap || platformImageSizeOrNull(data) != null
 }
 
 /**
- * Skia implementation: gets width from ImageBitmap.
+ * Skia implementation: gets width from ImageBitmap or Skia Bitmap.
  */
 public actual fun getBitmapWidth(data: Any?): Int {
   return when (data) {
     is ImageBitmap -> data.width
+    is Bitmap -> data.width
     else -> platformImageSizeOrNull(data)?.width ?: 0
   }
 }
 
 /**
- * Skia implementation: gets height from ImageBitmap.
+ * Skia implementation: gets height from ImageBitmap or Skia Bitmap.
  */
 public actual fun getBitmapHeight(data: Any?): Int {
   return when (data) {
     is ImageBitmap -> data.height
+    is Bitmap -> data.height
     else -> platformImageSizeOrNull(data)?.height ?: 0
   }
 }
