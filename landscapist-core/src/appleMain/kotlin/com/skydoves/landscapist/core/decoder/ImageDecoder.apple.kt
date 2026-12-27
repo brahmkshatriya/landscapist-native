@@ -16,19 +16,27 @@
 package com.skydoves.landscapist.core.decoder
 
 import com.skydoves.landscapist.core.LandscapistConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.Codec
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorSpace
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Data
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.FilterMipmap
+import org.jetbrains.skia.FilterMode
+import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.MipmapMode
+import org.jetbrains.skia.SamplingMode
 
 /**
- * Creates a platform-specific image decoder for Apple platforms.
+ * Creates a platform-specific image decoder for Apple platforms that decodes and downsamples
+ * static images with Skia on a background worker thread.
  */
 public actual fun createPlatformDecoder(): ImageDecoder = AppleImageDecoder()
 
-/**
- * Apple implementation of [ImageDecoder].
- *
- * Note: This returns raw bytes that will be decoded by Compose/Skia in the UI layer.
- * CoreGraphics decoding could be implemented here for more control, but Skia
- * provides consistent cross-platform behavior.
- */
 internal class AppleImageDecoder : ImageDecoder {
 
   override suspend fun decode(
@@ -37,14 +45,181 @@ internal class AppleImageDecoder : ImageDecoder {
     targetWidth: Int?,
     targetHeight: Int?,
     config: LandscapistConfig,
-  ): DecodeResult {
-    // Return raw bytes for the Compose/Skia layer to decode, but parse the real pixel size from the
-    // header so the memory cache can account for and evict the entry by its true size.
+  ): DecodeResult = withContext(Dispatchers.Default) {
+    if (data.isEmpty()) {
+      return@withContext DecodeResult.Error(IllegalArgumentException("Image data is empty"))
+    }
+    val isSvg = mimeType?.contains("svg", ignoreCase = true) == true
+    if (!isSvg) {
+      val decoded = decodeWithSkia(data, targetWidth, targetHeight, config.maxBitmapSize)
+      if (decoded != null) return@withContext decoded
+    }
     val size = readImageDimensions(data)
-    return DecodeResult.Success(
+    DecodeResult.Success(
       bitmap = RawImageData(data, mimeType),
       width = size?.width ?: targetWidth ?: 0,
       height = size?.height ?: targetHeight ?: 0,
     )
   }
+
+  private fun decodeWithSkia(
+    data: ByteArray,
+    targetWidth: Int?,
+    targetHeight: Int?,
+    maxSize: Int,
+  ): DecodeResult.Success? = runCatching {
+    val encoded = Data.makeFromBytes(data)
+    try {
+      val codec = Codec.makeFromData(encoded)
+      try {
+        decodeStaticCodec(codec, targetWidth, targetHeight, maxSize)
+      } finally {
+        codec.close()
+      }
+    } finally {
+      encoded.close()
+    }
+  }.getOrNull()
+
+  private fun decodeStaticCodec(
+    codec: Codec,
+    targetWidth: Int?,
+    targetHeight: Int?,
+    maxSize: Int,
+  ): DecodeResult.Success? {
+    val originalWidth = codec.width
+    val originalHeight = codec.height
+    if (originalWidth <= 0 || originalHeight <= 0 || codec.frameCount > 1) return null
+    val targetSize = fitInsideApple(
+      originalWidth = originalWidth,
+      originalHeight = originalHeight,
+      targetWidth = targetWidth,
+      targetHeight = targetHeight,
+      maxSize = maxSize,
+    )
+    val decoded =
+      readScaled(codec, originalWidth, originalHeight, targetSize.width, targetSize.height)
+    val exact = if (decoded.width == targetSize.width && decoded.height == targetSize.height) {
+      decoded
+    } else {
+      try {
+        resample(decoded, targetSize.width, targetSize.height)
+      } finally {
+        decoded.close()
+      }
+    }
+    exact.setImmutable()
+    return DecodeResult.Success(
+      bitmap = exact,
+      width = exact.width,
+      height = exact.height,
+    )
+  }
+
+  private fun readScaled(
+    codec: Codec,
+    originalWidth: Int,
+    originalHeight: Int,
+    finalWidth: Int,
+    finalHeight: Int,
+  ): Bitmap {
+    if (codec.encodedImageFormat == EncodedImageFormat.JPEG) {
+      val eighths = eighthsCoveringApple(originalWidth, originalHeight, finalWidth, finalHeight)
+      if (eighths < 8) {
+        val sampled =
+          allocateAppleBitmap(
+            scaledUpApple(originalWidth, eighths),
+            scaledUpApple(originalHeight, eighths),
+          )
+        if (runCatching { codec.readPixels(sampled) }.isSuccess) return sampled
+        sampled.close()
+      }
+    }
+    val full = allocateAppleBitmap(originalWidth, originalHeight)
+    try {
+      codec.readPixels(full)
+      return full
+    } catch (throwable: Throwable) {
+      full.close()
+      throw throwable
+    }
+  }
+
+  private fun resample(source: Bitmap, width: Int, height: Int): Bitmap {
+    val samplingMode =
+      if (source.width > width * 2 || source.height > height * 2) {
+        AppleMipmapLinearSampling
+      } else {
+        SamplingMode.MITCHELL
+      }
+    val target = allocateAppleBitmap(width, height)
+    try {
+      scalePixels(source, target, samplingMode)
+    } catch (throwable: Throwable) {
+      target.close()
+      throw throwable
+    }
+    return target
+  }
+
+  private fun scalePixels(source: Bitmap, target: Bitmap, samplingMode: SamplingMode) {
+    val srcPixmap = requireNotNull(source.peekPixels()) { "Source bitmap has no readable pixels" }
+    try {
+      val dstPixmap = requireNotNull(target.peekPixels()) { "Target bitmap has no writable pixels" }
+      try {
+        check(srcPixmap.scalePixels(dstPixmap, samplingMode)) {
+          "Failed to scale bitmap to ${target.width}x${target.height}"
+        }
+      } finally {
+        dstPixmap.close()
+      }
+    } finally {
+      srcPixmap.close()
+    }
+  }
+}
+
+private val AppleMipmapLinearSampling: SamplingMode =
+  FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR)
+
+private fun allocateAppleBitmap(width: Int, height: Int): Bitmap = Bitmap().apply {
+  allocPixels(ImageInfo(width, height, ColorType.N32, ColorAlphaType.PREMUL, ColorSpace.sRGB))
+}
+
+private fun eighthsCoveringApple(
+  originalWidth: Int,
+  originalHeight: Int,
+  finalWidth: Int,
+  finalHeight: Int,
+): Int {
+  if (finalWidth <= 0 || finalHeight <= 0) return 8
+  for (eighths in 1..7) {
+    if (scaledUpApple(originalWidth, eighths) >= finalWidth &&
+      scaledUpApple(originalHeight, eighths) >= finalHeight
+    ) {
+      return eighths
+    }
+  }
+  return 8
+}
+
+private fun scaledUpApple(dimension: Int, eighths: Int): Int = (dimension * eighths + 7) / 8
+
+private fun fitInsideApple(
+  originalWidth: Int,
+  originalHeight: Int,
+  targetWidth: Int?,
+  targetHeight: Int?,
+  maxSize: Int,
+): ImageSize {
+  val maxW = minOf(targetWidth ?: originalWidth, maxSize)
+  val maxH = minOf(targetHeight ?: originalHeight, maxSize)
+  if (originalWidth <= maxW && originalHeight <= maxH) {
+    return ImageSize(originalWidth, originalHeight)
+  }
+  val ratio = minOf(maxW.toFloat() / originalWidth, maxH.toFloat() / originalHeight)
+  return ImageSize(
+    width = (originalWidth * ratio).toInt().coerceAtLeast(1),
+    height = (originalHeight * ratio).toInt().coerceAtLeast(1),
+  )
 }

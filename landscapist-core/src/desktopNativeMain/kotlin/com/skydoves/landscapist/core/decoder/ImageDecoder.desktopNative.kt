@@ -19,19 +19,17 @@ import com.skydoves.landscapist.core.LandscapistConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Codec
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Image
+import org.jetbrains.skia.FilterMipmap
+import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.ImageInfo
-import org.jetbrains.skia.PixelGeometry
-import org.jetbrains.skia.Rect
+import org.jetbrains.skia.MipmapMode
 import org.jetbrains.skia.SamplingMode
-import org.jetbrains.skia.SurfaceProps
 
 /**
  * Creates a native desktop decoder that decodes and downsamples static images with Skia on a
@@ -144,9 +142,19 @@ internal class DesktopNativeImageDecoder : ImageDecoder {
   }
 
   private fun resample(source: Bitmap, width: Int, height: Int): Bitmap {
+    // Skia's cubic resampler (Mitchell) uses a fixed 4x4 kernel without mipmaps, which severely
+    // aliases high-frequency images when shrinking by more than 2x. Scale directly via
+    // Pixmap.scalePixels using Skia's linear mipmap pyramid for >2x shrinks, avoiding any
+    // intermediate Bitmap, Image, Canvas, or SurfaceProps allocation.
+    val samplingMode =
+      if (source.width > width * 2 || source.height > height * 2) {
+        MipmapLinearSampling
+      } else {
+        SamplingMode.MITCHELL
+      }
     val target = allocateBitmap(width, height)
     try {
-      drawResampledBitmap(source, target, width, height)
+      scalePixels(source, target, samplingMode)
     } catch (throwable: Throwable) {
       target.close()
       throw throwable
@@ -154,28 +162,24 @@ internal class DesktopNativeImageDecoder : ImageDecoder {
     return target
   }
 
-  private fun drawResampledBitmap(source: Bitmap, target: Bitmap, width: Int, height: Int) {
-    val canvas = Canvas(target, SurfaceProps(PixelGeometry.UNKNOWN))
+  private fun scalePixels(source: Bitmap, target: Bitmap, samplingMode: SamplingMode) {
+    val srcPixmap = requireNotNull(source.peekPixels()) { "Source bitmap has no readable pixels" }
     try {
-      source.setImmutable()
-      val image = Image.makeFromBitmap(source)
+      val dstPixmap = requireNotNull(target.peekPixels()) { "Target bitmap has no writable pixels" }
       try {
-        canvas.drawImageRect(
-          image,
-          Rect.makeWH(source.width.toFloat(), source.height.toFloat()),
-          Rect.makeWH(width.toFloat(), height.toFloat()),
-          SamplingMode.MITCHELL,
-          null,
-          true,
-        )
+        check(srcPixmap.scalePixels(dstPixmap, samplingMode)) {
+          "Failed to scale bitmap to ${target.width}x${target.height}"
+        }
       } finally {
-        image.close()
+        dstPixmap.close()
       }
     } finally {
-      canvas.close()
+      srcPixmap.close()
     }
   }
 }
+
+private val MipmapLinearSampling: SamplingMode = FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR)
 
 private fun allocateBitmap(width: Int, height: Int): Bitmap = Bitmap().apply {
   allocPixels(ImageInfo(width, height, ColorType.N32, ColorAlphaType.PREMUL, ColorSpace.sRGB))

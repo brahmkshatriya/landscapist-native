@@ -16,19 +16,17 @@
 package com.skydoves.landscapist.core.decoder
 
 import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Codec
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Image
+import org.jetbrains.skia.FilterMipmap
+import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.ImageInfo
-import org.jetbrains.skia.PixelGeometry
-import org.jetbrains.skia.Rect
+import org.jetbrains.skia.MipmapMode
 import org.jetbrains.skia.SamplingMode
-import org.jetbrains.skia.SurfaceProps
 import java.awt.image.BufferedImage
 import java.awt.image.DataBufferInt
 import java.io.ByteArrayInputStream
@@ -45,8 +43,6 @@ import javax.imageio.ImageIO
  * without it falls back to ImageIO.
  */
 internal object SkiaJvmDecoder {
-
-  private val surfaceProps by lazy { SurfaceProps(PixelGeometry.UNKNOWN) }
 
   /**
    * Whether skiko's native library really loads.
@@ -220,40 +216,46 @@ internal object SkiaJvmDecoder {
   /**
    * Scales [source] to exactly [width] by [height].
    *
-   * Mitchell rather than a plain bilinear tap: the sampled read above is only ever within an eighth
-   * of the target for JPEG, but a PNG or a WebP arrives at full size and a single bilinear pass
-   * down to a thumbnail aliases badly. This is the resampler Coil's own Skia decoder uses.
+   * Skia's cubic Mitchell kernel is 4x4 without mipmaps, so shrinking a large PNG or WebP by more
+   * than 2x aliases fine detail. Scale directly via `Pixmap.scalePixels` using Skia's linear mipmap
+   * pyramid for >2x shrinks, avoiding any intermediate `Bitmap`, `Image`, `Canvas`, or
+   * `SurfaceProps` allocation.
    */
   private fun resample(source: Bitmap, width: Int, height: Int): Bitmap {
+    val samplingMode =
+      if (source.width > width * 2 || source.height > height * 2) {
+        MipmapLinearSampling
+      } else {
+        SamplingMode.MITCHELL
+      }
     val target = allocate(width, height)
     try {
-      val canvas = Canvas(target, surfaceProps)
-      try {
-        // Marked immutable first: makeFromBitmap copies the whole raster from a mutable bitmap,
-        // which for a full size read is a second copy of the source.
-        source.setImmutable()
-        val image = Image.makeFromBitmap(source)
-        try {
-          canvas.drawImageRect(
-            image,
-            Rect.makeWH(source.width.toFloat(), source.height.toFloat()),
-            Rect.makeWH(width.toFloat(), height.toFloat()),
-            SamplingMode.MITCHELL,
-            null,
-            true,
-          )
-        } finally {
-          image.close()
-        }
-      } finally {
-        canvas.close()
-      }
+      scalePixels(source, target, samplingMode)
     } catch (throwable: Throwable) {
       target.close()
       throw throwable
     }
     return target
   }
+
+  private fun scalePixels(source: Bitmap, target: Bitmap, samplingMode: SamplingMode) {
+    val srcPixmap = requireNotNull(source.peekPixels()) { "Source bitmap has no readable pixels" }
+    try {
+      val dstPixmap = requireNotNull(target.peekPixels()) { "Target bitmap has no writable pixels" }
+      try {
+        check(srcPixmap.scalePixels(dstPixmap, samplingMode)) {
+          "Failed to scale bitmap to ${target.width}x${target.height}"
+        }
+      } finally {
+        dstPixmap.close()
+      }
+    } finally {
+      srcPixmap.close()
+    }
+  }
+
+  private val MipmapLinearSampling: SamplingMode =
+    FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR)
 
   /**
    * Copies the pixels into a [BufferedImage], which is what every desktop consumer of the decoder

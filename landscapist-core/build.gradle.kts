@@ -115,6 +115,7 @@ kotlin {
     appleMain {
       dependencies {
         implementation(libs.ktor.engine.darwin)
+        implementation(libs.skikoOfficial)
       }
     }
 

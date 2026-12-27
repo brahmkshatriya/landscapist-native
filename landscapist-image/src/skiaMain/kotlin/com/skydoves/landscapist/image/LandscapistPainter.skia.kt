@@ -17,6 +17,7 @@ package com.skydoves.landscapist.image
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -38,18 +39,26 @@ public actual fun rememberLandscapistPainter(data: Any?): Painter {
 /** Every decoded type this source set knows about is a still bitmap, so none of them need a
  * composed painter. */
 internal actual fun landscapistPainterOrNull(data: Any?): Painter? = when (data) {
-  is Bitmap -> BitmapPainter(data.asComposeImageBitmap())
+  is Bitmap -> BitmapPainter(
+    image = data.asComposeImageBitmap(),
+    filterQuality = FilterQuality.Medium,
+  )
   is RawImageData -> {
     try {
-      BitmapPainter(Image.makeFromEncoded(data.data).toComposeImageBitmap())
+      BitmapPainter(
+        image = Image.makeFromEncoded(data.data).toComposeImageBitmap(),
+        filterQuality = FilterQuality.Medium,
+      )
     } catch (e: Exception) {
       EmptyPainter
     }
   }
-  is ImageBitmap -> BitmapPainter(data)
+  is ImageBitmap -> BitmapPainter(image = data, filterQuality = FilterQuality.Medium)
   // Anything else is a type no decoder here produces, which draws nothing, exactly as it did
   // through rememberLandscapistPainter. It is not a reason to go back to a composed painter.
-  else -> platformImageBitmapOrNull(data)?.let { BitmapPainter(it) } ?: EmptyPainter
+  else -> platformImageBitmapOrNull(data)?.let {
+    BitmapPainter(image = it, filterQuality = FilterQuality.Medium)
+  } ?: EmptyPainter
 }
 
 internal actual val ComposedPainterEverNeeded: Boolean = false

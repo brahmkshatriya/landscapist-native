@@ -18,12 +18,15 @@ package com.skydoves.landscapist.core.decoder
 import com.skydoves.landscapist.core.LandscapistConfig
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -69,6 +72,66 @@ class DesktopNativeDecoderTest {
     assertEquals(32, bitmap.width)
     assertEquals(16, bitmap.height)
     assertTrue(bitmap.isImmutable)
+  }
+
+  @Test
+  fun largeDownscalePreservesHighFrequencyCheckerboardWithoutAliasing() = runTest {
+    val encoded = encodeCheckerboardPng(size = 512)
+    val decoder = createPlatformDecoder()
+    val result = decoder.decode(
+      data = encoded,
+      mimeType = "image/png",
+      targetWidth = 32,
+      targetHeight = 32,
+      config = LandscapistConfig(),
+    )
+    val success = assertIs<DecodeResult.Success>(result)
+    val bitmap = assertIs<Bitmap>(success.bitmap)
+    assertEquals(32, bitmap.width)
+    assertEquals(32, bitmap.height)
+    for (y in 4 until 28) {
+      for (x in 4 until 28) {
+        val red = (bitmap.getColor(x, y) ushr 16) and 0xFF
+        assertTrue(
+          red in 105..150,
+          "Expected anti-aliased mid-gray around 128 at ($x,$y), got $red",
+        )
+      }
+    }
+  }
+
+  private fun encodeCheckerboardPng(size: Int): ByteArray {
+    val canvasBitmap = Bitmap().apply {
+      allocPixels(ImageInfo(size, size, ColorType.N32, ColorAlphaType.PREMUL, ColorSpace.sRGB))
+      erase(0xFF000000.toInt())
+    }
+    val canvas = Canvas(canvasBitmap)
+    val whitePaint = Paint().apply { color = 0xFFFFFFFF.toInt() }
+    try {
+      for (y in 0 until size) {
+        for (x in (y and 1) until size step 2) {
+          canvas.drawRect(Rect.makeXYWH(x.toFloat(), y.toFloat(), 1f, 1f), whitePaint)
+        }
+      }
+    } finally {
+      whitePaint.close()
+      canvas.close()
+    }
+    canvasBitmap.setImmutable()
+    val image = Image.makeFromBitmap(canvasBitmap)
+    return try {
+      val data = requireNotNull(image.encodeToData(EncodedImageFormat.PNG, 100)) {
+        "Failed to encode checkerboard PNG"
+      }
+      try {
+        data.bytes
+      } finally {
+        data.close()
+      }
+    } finally {
+      image.close()
+      canvasBitmap.close()
+    }
   }
 
   private fun encodeSampleImage(
